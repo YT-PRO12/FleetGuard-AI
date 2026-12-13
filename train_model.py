@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 import joblib
+import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
@@ -53,9 +54,7 @@ def validate_training_data(frame):
     if selected.isna().any().any():
         raise ValueError("Training features and target cannot contain missing values")
     numeric = selected[NUMERIC].apply(pd.to_numeric, errors="coerce")
-    if numeric.isna().any().any() or not numeric.map(lambda column: column.map(pd.notna).all()).all():
-        raise ValueError("Numeric training features must contain finite numbers")
-    if not numeric.map(lambda column: column.map(lambda value: pd.notna(value) and abs(float(value)) != float("inf")).all()).all():
+    if numeric.isna().any().any() or not np.isfinite(numeric.to_numpy(dtype=float)).all():
         raise ValueError("Numeric training features must contain finite numbers")
     selected.loc[:, NUMERIC] = numeric
     if not selected[TARGET].isin([0, 1]).all() or selected[TARGET].nunique() != 2:
