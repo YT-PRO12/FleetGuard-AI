@@ -37,6 +37,34 @@ NUMERIC = FEATURES[1:]
 CATEGORICAL = ["Type"]
 
 
+def validate_training_data(frame):
+    """Validate the training table and return only the declared model contract."""
+    if not isinstance(frame, pd.DataFrame):
+        raise TypeError("Training data must be a pandas DataFrame")
+    required = [*FEATURES, TARGET]
+    if frame.columns.duplicated().any():
+        raise ValueError("Training data cannot contain duplicate column names")
+    missing = [column for column in required if column not in frame.columns]
+    if missing:
+        raise ValueError("Missing training columns: " + ", ".join(missing))
+    if frame.empty:
+        raise ValueError("Training data must contain at least one row")
+    selected = frame.loc[:, required].copy()
+    if selected.isna().any().any():
+        raise ValueError("Training features and target cannot contain missing values")
+    numeric = selected[NUMERIC].apply(pd.to_numeric, errors="coerce")
+    if numeric.isna().any().any() or not numeric.map(lambda column: column.map(pd.notna).all()).all():
+        raise ValueError("Numeric training features must contain finite numbers")
+    if not numeric.map(lambda column: column.map(lambda value: pd.notna(value) and abs(float(value)) != float("inf")).all()).all():
+        raise ValueError("Numeric training features must contain finite numbers")
+    selected.loc[:, NUMERIC] = numeric
+    if not selected[TARGET].isin([0, 1]).all() or selected[TARGET].nunique() != 2:
+        raise ValueError("Machine failure target must contain both binary classes 0 and 1")
+    if not selected["Type"].map(lambda value: isinstance(value, str) and bool(value.strip())).all():
+        raise ValueError("Product Type values must be non-empty strings")
+    return selected
+
+
 def build_pipeline(model):
     preprocessor = ColumnTransformer([
         ("num", StandardScaler(), NUMERIC),
@@ -49,7 +77,7 @@ def build_pipeline(model):
 
 
 def main():
-    df = pd.read_csv(DATA)
+    df = validate_training_data(pd.read_csv(DATA))
     print("Shape:", df.shape)
     print("Missing values:", int(df.isnull().sum().sum()))
     print("Duplicates:", int(df.duplicated().sum()))
