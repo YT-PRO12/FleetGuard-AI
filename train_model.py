@@ -57,7 +57,8 @@ def validate_training_data(frame):
     if numeric.isna().any().any() or not np.isfinite(numeric.to_numpy(dtype=float)).all():
         raise ValueError("Numeric training features must contain finite numbers")
     selected.loc[:, NUMERIC] = numeric
-    if not selected[TARGET].isin([0, 1]).all() or selected[TARGET].nunique() != 2:
+    target_has_boolean = selected[TARGET].map(lambda value: isinstance(value, (bool, np.bool_))).any()
+    if target_has_boolean or not selected[TARGET].isin([0, 1]).all() or selected[TARGET].nunique() != 2:
         raise ValueError("Machine failure target must contain both binary classes 0 and 1")
     if not selected["Type"].map(lambda value: isinstance(value, str) and bool(value.strip())).all():
         raise ValueError("Product Type values must be non-empty strings")
